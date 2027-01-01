@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>پیام‌سنج — تشخیص پیامک کلاهبرداری</title>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --accent:#38bdf8; --good:#22c55e; --bad:#ef4444; --warn:#f59e0b; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:Vazirmatn,Tahoma,sans-serif; }
+  body { background:var(--bg); color:#e2e8f0; min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:2rem 1rem; }
+  h1 { font-size:1.8rem; margin-bottom:.3rem; }
+  h1 span { color:var(--accent); }
+  .sub { color:#94a3b8; margin-bottom:1.5rem; font-size:.95rem; }
+  .card { background:var(--card); border-radius:1rem; padding:1.5rem; width:100%; max-width:640px; box-shadow:0 10px 30px rgba(0,0,0,.35); }
+  textarea { width:100%; min-height:130px; background:#0b1220; color:#e2e8f0; border:1px solid #334155; border-radius:.7rem; padding:1rem; font-size:1rem; resize:vertical; }
+  button { margin-top:1rem; width:100%; padding:.9rem; font-size:1.05rem; font-weight:bold; color:#0b1220; background:var(--accent); border:none; border-radius:.7rem; cursor:pointer; transition:.2s; }
+  button:hover { filter:brightness(1.1); }
+  button:disabled { opacity:.6; cursor:wait; }
+  #result { margin-top:1.3rem; display:none; }
+  .badge { display:inline-block; padding:.35rem 1rem; border-radius:999px; font-weight:bold; font-size:1.1rem; }
+  .badge.scam { background:var(--bad); color:#fff; }
+  .badge.suspicious { background:var(--warn); color:#0b1220; }
+  .badge.safe { background:var(--good); color:#fff; }
+  .scorebar { background:#0b1220; border-radius:999px; height:14px; margin:.9rem 0; overflow:hidden; }
+  .scorebar > div { height:100%; border-radius:999px; transition:width .5s; }
+  .score-label { font-size:.85rem; color:#94a3b8; }
+  .signals { margin-top:1rem; font-size:.9rem; }
+  .signals h3 { font-size:.95rem; margin-bottom:.5rem; color:#cbd5e1; }
+  .chip { display:inline-block; background:#0b1220; border:1px solid var(--bad); color:#fca5a5; padding:.2rem .6rem; border-radius:.4rem; margin:.2rem; direction:ltr; }
+  footer { margin-top:2rem; color:#64748b; font-size:.8rem; text-align:center; }
+  footer a { color:var(--accent); }
+</style>
+</head>
+<body>
+  <h1>پیام‌<span>سنج</span> 🛡️</h1>
+  <p class="sub">پیامک مشکوک دریافت کردی؟ اینجا چکش کن — بدون ثبت‌نام، بدون ارسال به هیچ‌جایی</p>
+
+  <div class="card">
+    <textarea id="text" placeholder="متن پیامک را همین‌جا بچسبان..."></textarea>
+    <button id="btn" onclick="check()">بررسی کن</button>
+
+    <div id="result">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <span class="badge" id="verdict"></span>
+        <span class="score-label" id="score"></span>
+      </div>
+      <div class="scorebar"><div id="bar"></div></div>
+      <div class="signals" id="signals"></div>
+    </div>
+  </div>
+
+  <footer>
+    مدل: TF-IDF + Logistic Regression · نسخه <span id="ver">…</span> ·
+    <a href="/docs">API Docs</a>
+  </footer>
+
+<script>
+  const verdictText = { scam:"کلاهبرداری ⚠️", suspicious:"مشکوک 🤔", safe:"سالم ✅" };
+  const barColor = { scam:"var(--bad)", suspicious:"var(--warn)", safe:"var(--good)" };
+  const keywords = ["جایزه","برنده","وام","مسدود","قرعه","تومان","سکه","لینک","پرداخت","کارت","رمز","درآمد","سرمایه","حذف","فوری","بدون ضامن","مرسوله","احراز"];
+
+  fetch('/health').then(r=>r.json()).then(d=>{
+    document.getElementById('ver').textContent = d.model_version || '?';
+  }).catch(()=>{});
+
+  async function check(){
+    const text = document.getElementById('text').value.trim();
+    if(!text) return;
+    const btn = document.getElementById('btn');
+    btn.disabled = true; btn.textContent = 'در حال بررسی...';
+    try {
+      const res = await fetch('/check', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({text})
+      });
+      const d = await res.json();
+      const r = document.getElementById('result');
+      r.style.display = 'block';
+      const v = document.getElementById('verdict');
+      v.className = 'badge ' + d.verdict;
+      v.textContent = verdictText[d.verdict];
+      document.getElementById('score').textContent = 'امتیاز: ' + (d.score*100).toFixed(1) + '٪';
+      const bar = document.getElementById('bar');
+      bar.style.width = (d.score*100).toFixed(1) + '%';
+      bar.style.background = barColor[d.verdict];
+      const sig = document.getElementById('signals');
+      if(d.signals && d.signals.length){
+        sig.innerHTML = '<h3>دلایل شک (n-gram های مؤثر):</h3>' +
+          d.signals.map(s=>'<span class="chip">'+s.feature+'</span>').join('');
+      } else { sig.innerHTML = ''; }
+    } catch(e) {
+      alert('خطا در ارتباط با سرور');
+    } finally {
+      btn.disabled = false; btn.textContent = 'بررسی کن';
+    }
+  }
+</script>
+</body>
+</html>
